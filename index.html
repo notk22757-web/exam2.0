@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Focus Lock Calculator</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --btn-num: #242934;
+      --btn-num-active: #323948;
+      --btn-op: #2b3242;
+      --btn-accent: #f59e0b;
+      --btn-accent-active: #d97706;
+      --btn-danger: #ef4444;
+      --btn-success: #10b981;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      transition: background-color 0.2s ease;
+    }
+
+    body.alarm-active {
+      animation: flashBg 0.45s infinite alternate;
+    }
+
+    @keyframes flashBg {
+      from { background-color: #450a0a; }
+      to { background-color: #991b1b; }
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 390px;
+      background: var(--panel);
+      border-radius: 28px;
+      padding: 20px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Top Guard Bar */
+    .guard-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 10px 14px;
+      border-radius: 16px;
+      gap: 8px;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .dot.armed {
+      background: var(--btn-success);
+      box-shadow: 0 0 10px var(--btn-success);
+      animation: pulse 1.5s infinite;
+    }
+
+    .dot.triggered {
+      background: var(--btn-danger);
+      box-shadow: 0 0 12px var(--btn-danger);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .guard-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn-arm {
+      background: var(--btn-success);
+      color: #042f2e;
+    }
+
+    .btn-arm.active {
+      background: var(--btn-danger);
+      color: #fff;
+    }
+
+    .btn-test {
+      background: #334155;
+      color: var(--text-main);
+    }
+
+    /* Calculator Display */
+    .display {
+      background: #0b0d10;
+      border-radius: 20px;
+      padding: 18px 20px;
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 112px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .history {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      min-height: 22px;
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .current {
+      font-size: 2.75rem;
+      font-weight: 600;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Keypad Grid */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .key {
+      aspect-ratio: 1 / 1;
+      border: none;
+      border-radius: 20px;
+      font-size: 1.45rem;
+      font-weight: 600;
+      background: var(--btn-num);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.1s, transform 0.08s;
+    }
+
+    .key:active {
+      background: var(--btn-num-active);
+      transform: scale(0.94);
+    }
+
+    .key.func {
+      background: var(--btn-op);
+      color: #cbd5e1;
+      font-size: 1.25rem;
+    }
+
+    .key.op {
+      background: var(--btn-accent);
+      color: #111827;
+      font-size: 1.6rem;
+    }
+
+    .key.op:active {
+      background: var(--btn-accent-active);
+    }
+
+    .key.zero {
+      grid-column: span 2;
+      aspect-ratio: auto;
+      justify-content: flex-start;
+      padding-left: 28px;
+    }
+
+    /* Alarm Overlay */
+    .alarm-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(127, 29, 29, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      z-index: 9999;
+      gap: 20px;
+    }
+
+    .alarm-modal.visible {
+      display: flex;
+    }
+
+    .alarm-icon {
+      font-size: 4.5rem;
+      animation: shake 0.35s infinite;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-14deg); }
+      75% { transform: rotate(14deg); }
+    }
+
+    .alarm-modal h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .alarm-modal p {
+      font-size: 1.05rem;
+      color: #fecaca;
+      max-width: 320px;
+      line-height: 1.5;
+    }
+
+    .btn-silence {
+      margin-top: 10px;
+      background: #ffffff;
+      color: #991b1b;
+      border: none;
+      padding: 18px 36px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      border-radius: 18px;
+      cursor: pointer;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-silence:active {
+      transform: scale(0.96);
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Exit Alarm Controls -->
+    <div class="guard-bar">
+      <div class="status-indicator">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Alarm Off</span>
+      </div>
+      <div class="guard-actions">
+        <button class="pill-btn btn-test" id="testBtn" type="button">Test</button>
+        <button class="pill-btn btn-arm" id="armBtn" type="button">Arm Lock</button>
+      </div>
+    </div>
+
+    <!-- Calculator Display -->
+    <div class="display">
+      <div class="history" id="historyDisplay"></div>
+      <div class="current" id="currentDisplay">0</div>
+    </div>
+
+    <!-- Calculator Keypad -->
+    <div class="keypad">
+      <button class="key func" data-action="clear">AC</button>
+      <button class="key func" data-action="sign">+/−</button>
+      <button class="key func" data-action="percent">%</button>
+      <button class="key op" data-op="/">÷</button>
+
+      <button class="key" data-num="7">7</button>
+      <button class="key" data-num="8">8</button>
+      <button class="key" data-num="9">9</button>
+      <button class="key op" data-op="*">×</button>
+
+      <button class="key" data-num="4">4</button>
+      <button class="key" data-num="5">5</button>
+      <button class="key" data-num="6">6</button>
+      <button class="key op" data-op="-">−</button>
+
+      <button class="key" data-num="1">1</button>
+      <button class="key" data-num="2">2</button>
+      <button class="key" data-num="3">3</button>
+      <button class="key op" data-op="+">+</button>
+
+      <button class="key zero" data-num="0">0</button>
+      <button class="key" data-action="decimal">.</button>
+      <button class="key op" data-action="equals">=</button>
+    </div>
+
+    <div class="hint" id="hintText">
+      Tap <strong>Arm Lock</strong> before locking screen or switching apps. Keep mobile media volume up.
+    </div>
+  </div>
+
+  <!-- Full-Screen Alarm Overlay -->
+  <div class="alarm-modal" id="alarmModal">
+    <div class="alarm-icon">🚨</div>
+    <h1>EXIT DETECTED!</h1>
+    <p id="alarmReason">You left the calculator screen while Exit Lock was armed.</p>
+    <button class="btn-silence" id="silenceBtn" type="button">STOP ALARM</button>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. WEB AUDIO SIREN & MOBILE VIBRATION ENGINE
+    // ==========================================
+    let audioCtx = null;
+    let sirenInterval = null;
+    let vibrateInterval = null;
+    let isArmed = false;
+    let isAlarmRinging = false;
+    let exitCount = 0;
+
+    const armBtn = document.getElementById('armBtn');
+    const testBtn = document.getElementById('testBtn');
+    const silenceBtn = document.getElementById('silenceBtn');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const alarmModal = document.getElementById('alarmModal');
+    const alarmReason = document.getElementById('alarmReason');
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      // Play a silent 1ms buffer to unlock iOS/Android audio hardware
+      const buffer = audioCtx.createBuffer(1, 1, 22050);
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioCtx.destination);
+      source.start(0);
+    }
+
+    function playSirenPulse() {
+      if (!audioCtx) unlockAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.linearRampToValueAtTime(1320, now + 0.22);
+      osc.frequency.linearRampToValueAtTime(880, now + 0.44);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.85, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.45);
+    }
+
+    function triggerAlarm(reasonText) {
+      if (isAlarmRinging) return;
+      isAlarmRinging = true;
+      exitCount++;
+
+      statusDot.className = 'dot triggered';
+      statusText.textContent = `Triggered (${exitCount})`;
+      alarmReason.textContent = reasonText || 'You switched apps, changed tabs, or exited the calculator.';
+      alarmModal.classList.add('visible');
+      document.body.classList.add('alarm-active');
+
+      // Start continuous siren loop
+      playSirenPulse();
+      sirenInterval = setInterval(playSirenPulse, 480);
+
+      // Start mobile vibration pattern if supported
+      if ('vibrate' in navigator) {
+        navigator.vibrate([400, 150, 400, 150]);
+        vibrateInterval = setInterval(() => {
+          navigator.vibrate([400, 150, 400, 150]);
+        }, 1100);
+      }
+    }
+
+    function stopAlarm() {
+      isAlarmRinging = false;
+      clearInterval(sirenInterval);
+      clearInterval(vibrateInterval);
+      sirenInterval = null;
+      vibrateInterval = null;
+
+      if ('vibrate' in navigator) {
+        navigator.vibrate(0);
+      }
+
+      alarmModal.classList.remove('visible');
+      document.body.classList.remove('alarm-active');
+      updateArmUI();
+    }
+
+    function updateArmUI() {
+      if (isArmed) {
+        armBtn.textContent = 'Disarm';
+        armBtn.classList.add('active');
+        statusDot.className = 'dot armed';
+        statusText.textContent = 'Exit Lock Armed';
+      } else {
+        armBtn.textContent = 'Arm Lock';
+        armBtn.classList.remove('active');
+        statusDot.className = 'dot';
+        statusText.textContent = 'Alarm Off';
+      }
+    }
+
+    armBtn.addEventListener('click', () => {
+      unlockAudio();
+      isArmed = !isArmed;
+      if (!isArmed && isAlarmRinging) {
+        stopAlarm();
+      }
+      updateArmUI();
+    });
+
+    testBtn.addEventListener('click', () => {
+      unlockAudio();
+      triggerAlarm('Alarm test active! Tap STOP ALARM to silence.');
+    });
+
+    silenceBtn.addEventListener('click', () => {
+      unlockAudio();
+      stopAlarm();
+    });
+
+    // ==========================================
+    // 2. EXIT / TAB SWITCH / APP MINIMIZE EVENTS
+    // ==========================================
+    document.addEventListener('visibilitychange', () => {
+      if (isArmed && document.hidden) {
+        triggerAlarm('App minimized, screen locked, or browser tab switched!');
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (isArmed) {
+        triggerAlarm('Attempted to exit or unload the calculator page!');
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      if (isArmed) {
+        triggerAlarm('Focus lost! Another app or overlay was opened.');
+      }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (isArmed) {
+        triggerAlarm('Attempted to close or leave the website!');
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    // ==========================================
+    // 3. CALCULATOR LOGIC
+    // ==========================================
+    const currentDisplay = document.getElementById('currentDisplay');
+    const historyDisplay = document.getElementById('historyDisplay');
+
+    let currentVal = '0';
+    let previousVal = '';
+    let operator = null;
+    let resetNext = false;
+
+    function updateDisplay() {
+      currentDisplay.textContent = currentVal;
+      const opSymbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+      historyDisplay.textContent = previousVal && operator
+        ? `${previousVal} ${opSymbols[operator] || operator}`
+        : '';
+    }
+
+    function appendNumber(num) {
+      if (resetNext) {
+        currentVal = num;
+        resetNext = false;
+      } else {
+        if (currentVal === '0') {
+          currentVal = num;
+        } else if (currentVal.replace('-', '').replace('.', '').length < 12) {
+          currentVal += num;
+        }
+      }
+      updateDisplay();
+    }
+
+    function appendDecimal() {
+      if (resetNext) {
+        currentVal = '0.';
+        resetNext = false;
+      } else if (!currentVal.includes('.')) {
+        currentVal += '.';
+      }
+      updateDisplay();
+    }
+
+    function clearAll() {
+      currentVal = '0';
+      previousVal = '';
+      operator = null;
+      resetNext = false;
+      updateDisplay();
+    }
+
+    function toggleSign() {
+      if (currentVal === '0' || currentVal === 'Error') return;
+      currentVal = currentVal.startsWith('-') ? currentVal.slice(1) : '-' + currentVal;
+      updateDisplay();
+    }
+
+    function applyPercent() {
+      const num = parseFloat(currentVal);
+      if (isNaN(num)) return;
+      currentVal = String(parseFloat((num / 100).toPrecision(10)));
+      updateDisplay();
+    }
+
+    function chooseOperator(op) {
+      if (operator && !resetNext) {
+        compute();
+      }
+      previousVal = currentVal;
+      operator = op;
+      resetNext = true;
+      updateDisplay();
+    }
+
+    function compute() {
+      if (!operator || previousVal === '') return;
+      const prev = parseFloat(previousVal);
+      const curr = parseFloat(currentVal);
+      if (isNaN(prev) || isNaN(curr)) return;
+
+      let result;
+      switch (operator) {
+        case '+': result = prev + curr; break;
+        case '-': result = prev - curr; break;
+        case '*': result = prev * curr; break;
+        case '/': result = curr === 0 ? 'Error' : prev / curr; break;
+      }
+
+      if (result === 'Error') {
+        currentVal = 'Error';
+      } else {
+        currentVal = String(parseFloat(result.toPrecision(10)));
+      }
+
+      operator = null;
+      previousVal = '';
+      resetNext = true;
+      updateDisplay();
+    }
+
+    document.querySelector('.keypad').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      if (btn.dataset.num !== undefined) {
+        appendNumber(btn.dataset.num);
+      } else if (btn.dataset.op !== undefined) {
+        chooseOperator(btn.dataset.op);
+      } else if (btn.dataset.action) {
+        switch (btn.dataset.action) {
+          case 'clear': clearAll(); break;
+          case 'sign': toggleSign(); break;
+          case 'percent': applyPercent(); break;
+          case 'decimal': appendDecimal(); break;
+          case 'equals': compute(); break;
+        }
+      }
+    });
+
+    // Keyboard Support
+    window.addEventListener('keydown', (e) => {
+      if (e.key >= '0' && e.key <= '9') appendNumber(e.key);
+      else if (e.key === '.') appendDecimal();
+      else if (['+', '-', '*', '/'].includes(e.key)) chooseOperator(e.key);
+      else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); compute(); }
+      else if (e.key === 'Escape') clearAll();
+      else if (e.key === 'Backspace') {
+        if (!resetNext && currentVal.length > 1) {
+          currentVal = currentVal.slice(0, -1);
+          if (currentVal === '-') currentVal = '0';
+        } else {
+          currentVal = '0';
+        }
+        updateDisplay();
+      }
+    });
+  </script>
+</body>
+</html>
